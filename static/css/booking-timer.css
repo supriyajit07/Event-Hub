@@ -1,0 +1,45 @@
+.booking-timer {
+    font-weight: bold;
+    padding: 3px 8px;
+    border-radius: 4px;
+    display: inline-block;
+}
+
+.booking-timer.expired {
+    background-color: #ffcccc;
+    color: #cc0000;
+}
+
+.booking-status {
+    padding: 5px 10px;
+    border-radius: 4px;
+    font-weight: bold;
+    display: inline-block;
+}
+
+.booking-status.pending {
+    background-color: #fff3cd;
+    color: #856404;
+}
+
+.booking-status.confirmed {
+    background-color: #d4edda;
+    color: #155724;
+}
+
+.booking-status.cancelled {
+    background-color: #f8d7da;
+    color: #721c24;
+}
+
+
+@keyframes fadeOut {
+    from { opacity: 1; }
+    to { opacity: 0.5; }
+}
+
+.expired-booking {
+    animation: fadeOut 1s forwards;
+    background-color: #f8d7da;
+    border-left: 4px solid #721c24;
+}

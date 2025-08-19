@@ -1,0 +1,288 @@
+{% extends 'base.html' %}
+
+{% block title %}My Bookings - EventHub{% endblock %}
+
+{% block styles %}
+{{ super() }}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/booking-timer.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="dashboard-header">
+    <h1 class="dashboard-title">My Bookings</h1>
+    <div class="dashboard-actions">
+        <!-- Payment methods link removed -->
+    </div>
+</div>
+
+<div class="dashboard-tabs">
+    <div class="dashboard-tab active" data-tab="upcoming">Upcoming Events</div>
+    <div class="dashboard-tab" data-tab="past">Past Events</div>
+    <div class="dashboard-tab" data-tab="all">All Bookings</div>
+</div>
+
+<div class="dashboard-content" id="upcoming">
+    {% set upcoming_bookings = bookings|selectattr('event.status', 'ne', 'completed')|list %}
+    <div class="bookings-list">
+        {% for booking in upcoming_bookings %}
+            <div class="booking-card {% if booking.payment_status == 'pending' %}pending-payment{% endif %}">
+                <div class="booking-event-image">
+                    {% if booking.event.poster_url %}
+                        <img src="{{ booking.event.poster_url }}" alt="{{ booking.event.title }}">
+                    {% else %}
+                        <img src="{{ url_for('static', filename='img/event-placeholder.jpg') }}" alt="{{ booking.event.title }}">
+                    {% endif %}
+                </div>
+                <div class="booking-info">
+                    <h3>{{ booking.event.title }}</h3>
+                    <div class="booking-meta">
+                        <div><i class="far fa-calendar-alt"></i> {{ booking.event.date }}</div>
+                        <div><i class="far fa-clock"></i> {{ booking.event.time }}</div>
+                        <div><i class="fas fa-map-marker-alt"></i> {{ booking.event.venue }}</div>
+                        <div><i class="fas fa-ticket-alt"></i> {{ booking.ticket_type }} - {{ booking.num_tickets }} ticket(s)</div>
+                        <div><i class="fas fa-money-bill-wave"></i> Total: ₹{{ "%.2f"|format(booking.total_price) }}</div>
+                        <div><i class="fas fa-calendar-check"></i> Booked on: {{ booking.booking_time_display if booking.booking_time_display else (booking.booking_date.strftime('%Y-%m-%d %H:%M') if booking.booking_date else 'N/A') }}</div>
+                    </div>
+                </div>
+                <div class="booking-actions">
+                    <span class="booking-status {{ booking.status }}">{{ booking.status|capitalize }}</span>
+                    {% if booking.payment_status == 'pending' and booking.expires_at %}
+                        <div>
+                            <span>Payment expires in: </span>
+                            <span class="booking-timer" data-expires-at="{{ booking.expires_at.isoformat() if booking.expires_at else '' }}">calculating...</span>
+                        </div>
+                    {% endif %}
+                    <a href="{{ url_for('booking_confirmation', booking_id=booking.booking_id) }}" class="btn btn-primary btn-sm">View Ticket</a>
+                    {% if booking.status != 'confirmed' and booking.status != 'cancelled' %}
+                        <a href="{{ url_for('complete_pending_payment', booking_id=booking.booking_id) }}" class="btn btn-success btn-sm">Complete Booking</a>
+                    {% endif %}
+                    {% if booking.status == 'confirmed' %}
+                        <button class="btn btn-secondary btn-sm cancel-booking" data-booking-id="{{ booking.booking_id }}">Cancel</button>
+                    {% endif %}
+                </div>
+            </div>
+        {% endfor %}
+        
+        {% if upcoming_bookings|length == 0 %}
+            <div class="no-bookings">
+                <p>You don't have any upcoming bookings.</p>
+                <a href="{{ url_for('index') }}" class="btn btn-primary">Browse Events</a>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="dashboard-content" id="past" style="display: none;">
+    {% set has_past = false %}
+    <div class="bookings-list">
+        {% for booking in bookings %}
+            {% if booking.event.status == 'completed' %}
+                {% set has_past = true %}
+                <div class="booking-card {% if booking.payment_status == 'pending' %}pending-payment{% endif %}">
+                    <div class="booking-event-image">
+                        {% if booking.event.poster_url %}
+                            <img src="{{ booking.event.poster_url }}" alt="{{ booking.event.title }}">
+                        {% else %}
+                            <img src="{{ url_for('static', filename='img/event-placeholder.jpg') }}" alt="{{ booking.event.title }}">
+                        {% endif %}
+                    </div>
+                    <div class="booking-info">
+                        <h3>{{ booking.event.title }}</h3>
+                        <div class="booking-meta">
+                            <div><i class="far fa-calendar-alt"></i> {{ booking.event.date }}</div>
+                            <div><i class="far fa-clock"></i> {{ booking.event.time }}</div>
+                            <div><i class="fas fa-map-marker-alt"></i> {{ booking.event.venue }}</div>
+                            <div><i class="fas fa-ticket-alt"></i> {{ booking.ticket_type }} - {{ booking.num_tickets }} ticket(s)</div>
+                            <div><i class="fas fa-money-bill-wave"></i> Total: ₹{{ "%.2f"|format(booking.total_price) }}</div>
+                            <div><i class="fas fa-calendar-check"></i> Booked on: {{ booking.booking_time_display if booking.booking_time_display else (booking.booking_date.strftime('%Y-%m-%d %H:%M') if booking.booking_date else 'N/A') }}</div>
+                        </div>
+                    </div>
+                    <div class="booking-actions">
+                        <span class="booking-status {{ booking.status }}">{{ booking.status|capitalize }}</span>
+                        {% if booking.payment_status == 'pending' and booking.expires_at and booking.status != 'cancelled' and booking.status != 'confirmed' %}
+                            <div>
+                                <span>Payment expires in: </span>
+                                <span class="booking-timer" data-expires-at="{{ booking.expires_at.isoformat() if booking.expires_at else '' }}">calculating...</span>
+                            </div>
+                        {% endif %}
+                        <a href="{{ url_for('booking_confirmation', booking_id=booking.booking_id) }}" class="btn btn-primary btn-sm">View Details</a>
+                        {% if booking.status != 'confirmed' and booking.status != 'cancelled' %}
+                            <a href="{{ url_for('complete_pending_payment', booking_id=booking.booking_id) }}" class="btn btn-success btn-sm">Complete Booking</a>
+                        {% endif %}
+                        {% if booking.status == 'confirmed' and booking.event.status != 'completed' %}
+                            <button class="btn btn-secondary btn-sm cancel-booking" data-booking-id="{{ booking.booking_id }}">Cancel</button>
+                        {% endif %}
+                    </div>
+                </div>
+            {% endif %}
+        {% endfor %}
+        
+        {% if not has_past %}
+            <div class="no-bookings">
+                <p>You don't have any past bookings.</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="dashboard-content" id="all" style="display: none;">
+    {% if bookings %}
+        <div class="bookings-list">
+            {% for booking in bookings %}
+                <div class="booking-card {% if booking.payment_status == 'pending' %}pending-payment{% endif %}">
+                    <div class="booking-event-image">
+                        {% if booking.event.poster_url %}
+                            <img src="{{ booking.event.poster_url }}" alt="{{ booking.event.title }}">
+                        {% else %}
+                            <img src="{{ url_for('static', filename='img/event-placeholder.jpg') }}" alt="{{ booking.event.title }}">
+                        {% endif %}
+                    </div>
+                    <div class="booking-info">
+                        <h3>{{ booking.event.title }}</h3>
+                        <div class="booking-meta">
+                            <div><i class="far fa-calendar-alt"></i> {{ booking.event.date }}</div>
+                            <div><i class="far fa-clock"></i> {{ booking.event.time }}</div>
+                            <div><i class="fas fa-map-marker-alt"></i> {{ booking.event.venue }}</div>
+                            <div><i class="fas fa-ticket-alt"></i> {{ booking.ticket_type }} - {{ booking.num_tickets }} ticket(s)</div>
+                            <div><i class="fas fa-money-bill-wave"></i> Total: ₹{{ "%.2f"|format(booking.total_price) }}</div>
+                            <div><i class="fas fa-calendar-check"></i> Booked on: {{ booking.booking_time_display if booking.booking_time_display else (booking.booking_date.strftime('%Y-%m-%d %H:%M') if booking.booking_date else 'N/A') }}</div>
+                        </div>
+                    </div>
+                    <div class="booking-actions">
+                        <span class="booking-status {{ booking.status }}">{{ booking.status|capitalize }}</span>
+                        {% if booking.payment_status == 'pending' and booking.expires_at and booking.status != 'cancelled' and booking.status != 'confirmed' %}
+                            <div>
+                                <span>Payment expires in: </span>
+                                <span class="booking-timer" data-expires-at="{{ booking.expires_at.isoformat() if booking.expires_at else '' }}">calculating...</span>
+                            </div>
+                        {% endif %}
+                        <a href="{{ url_for('booking_confirmation', booking_id=booking.booking_id) }}" class="btn btn-primary btn-sm">View Details</a>
+                        {% if booking.status != 'confirmed' and booking.status != 'cancelled' %}
+                            <a href="{{ url_for('complete_pending_payment', booking_id=booking.booking_id) }}" class="btn btn-success btn-sm">Complete Booking</a>
+                        {% endif %}
+                        {% if booking.status == 'confirmed' and booking.event.status != 'completed' %}
+                            <button class="btn btn-secondary btn-sm cancel-booking" data-booking-id="{{ booking.booking_id }}">Cancel</button>
+                        {% endif %}
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="no-bookings">
+            <p>You don't have any bookings yet.</p>
+            <a href="{{ url_for('index') }}" class="btn btn-primary">Browse Events</a>
+        </div>
+    {% endif %}
+</div>
+
+<style>
+    .dashboard-header {
+        margin-bottom: 2rem;
+    }
+    
+    .dashboard-title {
+        color: var(--primary-color);
+        text-align: center;
+    }
+    
+    /* Payment status styles removed */
+
+    
+    .no-bookings {
+        text-align: center;
+        padding: 3rem;
+        background-color: var(--background-color);
+        border-radius: 8px;
+        box-shadow: 0 4px 10px var(--shadow-color);
+    }
+    
+    .no-bookings p {
+        margin-bottom: 1.5rem;
+        color: var(--text-light);
+    }
+    
+    .booking-message {
+        margin-top: 10px;
+        padding: 8px 12px;
+        border-radius: 4px;
+        font-size: 0.9rem;
+        animation: fadeIn 0.3s ease-in-out;
+    }
+    
+    .booking-message.success {
+        background-color: #d4edda;
+        color: #155724;
+        border: 1px solid #c3e6cb;
+    }
+    
+    .booking-message.error {
+        background-color: #f8d7da;
+        color: #721c24;
+        border: 1px solid #f5c6cb;
+    }
+    
+    .booking-status.cancelled {
+        background-color: #6c757d;
+    }
+    
+    @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(-10px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+</style>
+
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+<script src="{{ url_for('static', filename='js/booking-timer.js') }}"></script>
+<script>
+    // Handle booking cancellation
+    document.querySelectorAll('.cancel-booking').forEach(button => {
+        button.addEventListener('click', async function() {
+            const bookingId = this.getAttribute('data-booking-id');
+            if (confirm('Are you sure you want to cancel this booking? The seats will be made available to other users.')) {
+                try {
+                    const response = await fetch(`/cancel_booking/${bookingId}`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        }
+                    });
+                    
+                    const result = await response.json();
+                    
+                    if (result.success) {
+                        alert(result.message);
+                        location.reload(); // Refresh the page to show updated status
+                    } else {
+                        alert('Error: ' + result.message);
+                    }
+                } catch (error) {
+                    console.error('Error cancelling booking:', error);
+                    alert('An error occurred while cancelling your booking. Please try again.');
+                }
+            }
+        });
+    });
+    
+    // Handle tab switching
+    document.querySelectorAll('.dashboard-tab').forEach(tab => {
+        tab.addEventListener('click', function() {
+            // Remove active class from all tabs
+            document.querySelectorAll('.dashboard-tab').forEach(t => t.classList.remove('active'));
+            // Add active class to clicked tab
+            this.classList.add('active');
+            
+            // Hide all content sections
+            document.querySelectorAll('.dashboard-content').forEach(content => {
+                content.style.display = 'none';
+            });
+            
+            // Show the selected content section
+            const tabId = this.getAttribute('data-tab');
+            document.getElementById(tabId).style.display = 'block';
+        });
+    });
+</script>
+{% endblock %}

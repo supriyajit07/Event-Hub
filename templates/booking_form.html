@@ -1,0 +1,477 @@
+{% extends 'base.html' %}
+
+{% block title %}Book Tickets - {{ event.title }}{% endblock %}
+
+{% block extra_css %}
+<!-- Additional CSS for booking page -->
+<style>
+    /* Add your custom CSS here */
+    .seat.selected {
+        background-color: #2196F3; /* Blue color for selected seats */
+        color: white;
+        border-color: #0d47a1;
+        transition: background-color 0.2s ease-in-out;
+    }
+    
+    /* Ensure consistent styling for selected seats */
+    .seat.available {
+        background-color: #4caf50; /* Green color for available seats */
+        transition: background-color 0.2s ease-in-out;
+    }
+    
+    .seat.available:hover {
+        background-color: #81c784;
+        cursor: pointer;
+    }
+    
+    .seat.selected:hover {
+        background-color: #1976D2; /* Darker blue on hover */
+    }
+    
+    /* Add styling for booked seats */
+    .seat.booked {
+        background-color: #f44336; /* Red color for booked/reserved seats */
+        color: white;
+        border-color: #b71c1c;
+        cursor: not-allowed;
+        opacity: 0.8;
+    }
+</style>
+{% endblock %}
+
+
+{% block content %}
+<div class="booking-form-container">
+    <h2 class="booking-form-title">Book Tickets for {{ event.title }}</h2>
+    
+    <form method="POST" action="{{ url_for('book_event', event_id=event.id) }}">
+        <input type="hidden" id="event_id" name="event_id" value="{{ event.id }}">
+        
+        <div class="form-group">
+            <label for="ticket_type">Ticket Type</label>
+            <select id="ticket_type" name="ticket_type" required>
+                {% for category, price in event.ticket_categories.items() %}
+                    <option value="{{ category }}" data-price="{{ price }}">{{ category }} - ₹{{ "%.2f"|format(price) }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        
+        <div class="form-group">
+            <label for="num_tickets">Number of Tickets</label>
+            <input type="number" id="num_tickets" name="num_tickets" min="1" max="{{ event.available_seats }}" value="1" required>
+            <small>Maximum {{ event.available_seats }} tickets available</small>
+        </div>
+        
+        <div class="seat-selection">
+            <h3>Select Your Seats</h3>
+            <p>Please select <span id="seats_to_select">1</span> seat(s) from the available options below:</p>
+            
+            <div class="seat-map-legend">
+                <div class="legend-item">
+                    <div class="seat available legend"></div>
+                    <span>Available (Single-click to select)</span>
+                </div>
+                <div class="legend-item">
+                    <div class="seat selected legend"></div>
+                    <span>Your Selection (Double-click to deselect)</span>
+                </div>
+                <div class="legend-item">
+                    <div class="seat booked legend"></div>
+                    <span>Already Reserved</span>
+                </div>
+            </div>
+            
+            <div class="seat-map">
+                {% for i in range(1, event.total_seats + 1) %}
+                    {% if booked_seats and i|string in booked_seats %}
+                        <div class="seat booked" data-seat="{{ i }}" title="Already reserved" style="background-color: #f44336; color: white; opacity: 0.8; cursor: not-allowed; pointer-events: none;">{{ i }}</div>
+                    {% else %}
+                        <div class="seat available" data-seat="{{ i }}" title="Available seat">{{ i }}</div>
+                    {% endif %}
+                {% endfor %}
+            </div>
+            
+            <!-- Hidden field to store already booked seats -->
+            <input type="hidden" id="booked_seats" value="{{ booked_seats|join(',') if booked_seats else '' }}">
+            <!-- Debug info -->
+            <div style="display: none;" id="debug-booked-seats">Booked seats: {{ booked_seats }}</div>
+            
+            
+            <input type="hidden" id="selected_seats" name="seats" required>
+            
+            <div class="seat-selection-note">
+                <p>After selecting your seats, click "Complete Your Booking" to proceed to payment.</p>
+            </div>
+        </div>
+        
+        <div class="booking-summary">
+            <h3 class="booking-summary-title">Booking Summary</h3>
+            
+            <div class="booking-summary-item">
+                <span>Event:</span>
+                <span>{{ event.title }}</span>
+            </div>
+            
+            <div class="booking-summary-item">
+                <span>Date:</span>
+                <span>{{ event.date }}</span>
+            </div>
+            
+            <div class="booking-summary-item">
+                <span>Time:</span>
+                <span>{{ event.time }}</span>
+            </div>
+            
+            <div class="booking-summary-item">
+                <span>Ticket Price:</span>
+                <span id="ticket_price">{{ event.ticket_categories.values()|list|first }}</span>
+            </div>
+            
+            <div class="booking-summary-item">
+                <span>Number of Tickets:</span>
+                <span id="summary_num_tickets">1</span>
+            </div>
+            
+            <div class="booking-summary-total">
+                <span>Total:</span>
+                <span>₹<span id="total_price">{{ event.ticket_categories.values()|list|first }}</span></span>
+            </div>
+        </div>
+        
+        <div class="form-actions">
+            <button type="submit" id="submit_booking" class="btn btn-primary btn-block">Complete Your Booking</button>
+            <p class="booking-note">You'll be able to provide payment details in the next step.</p>
+            <p id="seat_selection_warning" class="booking-warning" style="display: none; color: #f44336; margin-top: 10px; text-align: center;">Please select the correct number of seats before proceeding.</p>
+        </div>
+        
+        <script>
+            // Add form validation to ensure correct number of seats are selected
+            document.querySelector('form').addEventListener('submit', function(e) {
+                const numTickets = parseInt(document.getElementById('num_tickets').value);
+                const selectedSeats = document.getElementById('selected_seats').value;
+                const selectedSeatsCount = selectedSeats ? selectedSeats.split(',').length : 0;
+                
+                if (selectedSeatsCount !== numTickets) {
+                    e.preventDefault();
+                    document.getElementById('seat_selection_warning').style.display = 'block';
+                    document.getElementById('seat_selection_warning').textContent = `Please select exactly ${numTickets} seat(s) before proceeding. You currently have ${selectedSeatsCount} seat(s) selected.`;
+                    document.getElementById('seats_to_select').style.fontWeight = 'bold';
+                    document.getElementById('seats_to_select').style.color = '#f44336';
+                    
+                    // Scroll to seat selection area
+                    document.querySelector('.seat-selection').scrollIntoView({ behavior: 'smooth' });
+                    
+                    // Alert the user
+                    alert(`You must select exactly ${numTickets} seat(s) to proceed. You currently have ${selectedSeatsCount} seat(s) selected.`);
+                }
+        </script>
+    </form>
+</div>
+
+
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        console.log('DOM fully loaded - initializing seat booking system');
+        const numTicketsInput = document.getElementById('num_tickets');
+        const seatsToSelectSpan = document.getElementById('seats_to_select');
+        const summaryNumTicketsSpan = document.getElementById('summary_num_tickets');
+        const selectedSeatsInput = document.getElementById('selected_seats');
+        const bookedSeatsInput = document.getElementById('booked_seats');
+        const seatMap = document.querySelector('.seat-map');
+        const allSeats = document.querySelectorAll('.seat');
+        const ticketPriceSpan = document.getElementById('ticket_price');
+        const totalPriceSpan = document.getElementById('total_price');
+        const ticketTypeSelect = document.getElementById('ticket_type');
+        
+        console.log('Seat map found:', seatMap ? 'Yes' : 'No');
+        console.log('Total seats found:', allSeats.length);
+        
+        let selectedSeats = [];
+        
+        // Initialize ticket price
+        const initialPrice = parseFloat(ticketTypeSelect.options[ticketTypeSelect.selectedIndex].dataset.price);
+        ticketPriceSpan.textContent = initialPrice.toFixed(2);
+        totalPriceSpan.textContent = initialPrice.toFixed(2);
+        
+        // Check for booked seats - now handled server-side in the template
+        // but we'll add this check for redundancy
+        console.log('Checking for booked seats...');
+        
+        // Count how many seats are already marked as booked in the DOM
+        const bookedSeatsInDOM = document.querySelectorAll('.seat.booked').length;
+        console.log('Booked seats already rendered in DOM:', bookedSeatsInDOM);
+        
+        // Get debug info
+        const debugInfo = document.getElementById('debug-booked-seats');
+        if (debugInfo) {
+            console.log('Debug info from server:', debugInfo.textContent);
+        }
+        
+        if (bookedSeatsInput && bookedSeatsInput.value) {
+            const bookedSeats = bookedSeatsInput.value.split(',');
+            console.log('Booked seats data from hidden input:', bookedSeatsInput.value);
+            console.log('Parsed booked seats array:', bookedSeats);
+            
+            // Ensure we're working with clean data
+            const validBookedSeats = bookedSeats.filter(seat => seat && seat.trim() !== '');
+            
+            if (validBookedSeats.length > 0 && bookedSeatsInDOM === 0) {
+                // Only apply JS marking if seats weren't already marked by the server
+                console.log('No booked seats found in DOM, applying via JavaScript...');
+                validBookedSeats.forEach(seatId => {
+                    // Trim any whitespace that might be causing issues
+                    const cleanSeatId = seatId.trim();
+                    console.log('Processing booked seat:', cleanSeatId);
+                    
+                    const seat = document.querySelector(`.seat[data-seat="${cleanSeatId}"]`);
+                    if (seat) {
+                        console.log('Found seat element for:', cleanSeatId);
+                        // Ensure we completely remove the available class
+                        seat.classList.remove('available');
+                        // Add the booked class
+                        seat.classList.add('booked');
+                        seat.title = 'Already reserved';
+                        // Make booked seats non-clickable
+                        seat.style.pointerEvents = 'none';
+                        // Force the correct styling
+                        seat.style.backgroundColor = '#f44336';
+                        seat.style.color = 'white';
+                        seat.style.opacity = '0.8';
+                        seat.style.cursor = 'not-allowed';
+                    } else {
+                        console.error('Could not find seat element for seat ID:', cleanSeatId);
+                    }
+                });
+                console.log('Marked booked seats via JavaScript:', validBookedSeats);
+            } else if (bookedSeatsInDOM > 0) {
+                console.log('Booked seats already marked by server-side rendering, skipping JavaScript marking');
+            } else {
+                console.log('No valid booked seats to mark');
+            }
+        } else {
+            console.log('No booked seats data available in hidden input');
+        }
+            }
+        }); 
+        // Add the missing closing parenthesis for document.addEventListener
+            
+            // Update number of seats to select when number of tickets changes
+        numTicketsInput.addEventListener('change', function() {
+            const numTickets = parseInt(this.value);
+            seatsToSelectSpan.textContent = numTickets;
+            summaryNumTicketsSpan.textContent = numTickets;
+            
+            // Update total price
+            const ticketPrice = parseFloat(ticketPriceSpan.textContent);
+            totalPriceSpan.textContent = (ticketPrice * numTickets).toFixed(2);
+            
+            // Deselect seats if more than max are selected
+            if (selectedSeats.length > numTickets) {
+                // Alert the user that some seats will be deselected
+                alert(`You've reduced the number of tickets to ${numTickets}. ${selectedSeats.length - numTickets} of your selected seats will be automatically deselected.`);
+                
+                const seatsToDeselect = selectedSeats.slice(numTickets);
+                seatsToDeselect.forEach(seatId => {
+                    const seat = document.querySelector(`.seat[data-seat="${seatId}"]`);
+                    if (seat && !seat.classList.contains('booked')) {
+                        seat.classList.remove('selected');
+                        seat.classList.add('available');
+                        seat.title = 'Available seat';
+                    }
+                });
+                
+                selectedSeats = selectedSeats.slice(0, numTickets);
+                selectedSeatsInput.value = selectedSeats.join(',');
+                
+                // Ensure remaining selected seats maintain their blue color
+                selectedSeats.forEach(id => {
+                    const selectedSeat = document.querySelector(`.seat[data-seat="${id}"]`);
+                    if (selectedSeat) {
+                        selectedSeat.classList.remove('available');
+                        selectedSeat.classList.add('selected');
+                    }
+                });
+            }
+            
+            // Always update the warning based on current selection status
+            if (selectedSeats.length < numTickets) {
+                // Need to select more seats
+                document.getElementById('seat_selection_warning').style.display = 'block';
+                document.getElementById('seat_selection_warning').textContent = `Please select exactly ${numTickets} seat(s) before proceeding. You currently have ${selectedSeats.length} seat(s) selected.`;
+                document.getElementById('seats_to_select').style.fontWeight = 'bold';
+                document.getElementById('seats_to_select').style.color = '#f44336';
+            } else if (selectedSeats.length === numTickets) {
+                // Correct number of seats selected
+                document.getElementById('seat_selection_warning').style.display = 'none';
+                document.getElementById('seats_to_select').style.fontWeight = 'normal';
+                document.getElementById('seats_to_select').style.color = '';
+            }
+        });
+        
+        // Trigger the change event to initialize the warning state
+        numTicketsInput.dispatchEvent(new Event('change'));
+        
+        // Track click count for double-click detection
+        let clickCounts = {};
+        let clickTimeout;
+        const DOUBLE_CLICK_DELAY = 300; // milliseconds
+        
+        // Handle seat selection with single-click to select and double-click to deselect
+        allSeats.forEach(seat => {
+            seat.addEventListener('click', function() {
+                // Skip if seat is already booked
+                if (this.classList.contains('booked')) {
+                    alert('This seat is already reserved. Please select another seat.');
+                    return;
+                }
+                
+                const seatId = this.dataset.seat;
+                const numTickets = parseInt(numTicketsInput.value);
+                
+                // Initialize click count for this seat if not exists
+                if (!clickCounts[seatId]) {
+                    clickCounts[seatId] = 0;
+                }
+                
+                // Increment click count
+                clickCounts[seatId]++;
+                
+                // Clear any existing timeout for this seat
+                if (clickTimeout) {
+                    clearTimeout(clickTimeout);
+                }
+                
+                // Set timeout to reset click count
+                clickTimeout = setTimeout(() => {
+                    // Process the click(s)
+                    const isSelected = this.classList.contains('selected');
+                    
+                    // Double-click: deselect the seat
+                    if (clickCounts[seatId] >= 2 && isSelected) {
+                        this.classList.remove('selected');
+                        this.classList.add('available');
+                        selectedSeats = selectedSeats.filter(id => id !== seatId);
+                        this.title = 'Available seat';
+                        
+                        // Update hidden input
+                        selectedSeatsInput.value = selectedSeats.join(',');
+                        
+                        // Update warning message to show that more seats need to be selected
+                        updateSeatSelectionWarning();
+                    } 
+                    // Single-click: select the seat
+                    else if (clickCounts[seatId] === 1 && !isSelected) {
+                        // Strict enforcement: Check if max seats reached
+                        if (selectedSeats.length >= numTickets) {
+                            alert(`You can only select ${numTickets} seat(s). Please deselect a seat before selecting another.`);
+                            clickCounts[seatId] = 0;
+                            return;
+                        }
+                        
+                        // Prevent selecting the same seat twice (redundant check for safety)
+                        if (selectedSeats.includes(seatId)) {
+                            alert('This seat is already selected.');
+                            clickCounts[seatId] = 0;
+                            return;
+                        }
+                        
+                        // Select seat - directly apply the selected class without removing available first
+                        this.classList.remove('available');
+                        this.classList.add('selected');
+                        selectedSeats.push(seatId);
+                        this.title = 'Your selected seat (double-click to deselect)';
+                        
+                        // Update hidden input
+                        selectedSeatsInput.value = selectedSeats.join(',');
+                        
+                        // If we've reached the exact number of tickets, hide the warning
+                        if (selectedSeats.length === numTickets) {
+                            document.getElementById('seat_selection_warning').style.display = 'none';
+                            document.getElementById('seats_to_select').style.fontWeight = 'normal';
+                            document.getElementById('seats_to_select').style.color = '';
+                        } else {
+                            updateSeatSelectionWarning();
+                        }
+                    }
+                    
+                    // Reset click count
+                    clickCounts[seatId] = 0;
+                }, DOUBLE_CLICK_DELAY);
+            });
+        });
+        });
+        
+        // Function to update seat selection warning
+        function updateSeatSelectionWarning() {
+            const numTickets = parseInt(numTicketsInput.value);
+            const selectedSeatsCount = selectedSeats.length;
+            
+            if (selectedSeatsCount !== numTickets) {
+                document.getElementById('seat_selection_warning').style.display = 'block';
+                document.getElementById('seat_selection_warning').textContent = `Please select exactly ${numTickets} seat(s) before proceeding. You currently have ${selectedSeatsCount} seat(s) selected.`;
+                document.getElementById('seats_to_select').style.fontWeight = 'bold';
+                document.getElementById('seats_to_select').style.color = '#f44336';
+            } else {
+                document.getElementById('seat_selection_warning').style.display = 'none';
+                document.getElementById('seats_to_select').style.fontWeight = 'normal';
+                document.getElementById('seats_to_select').style.color = '';
+            }
+        }
+        
+        // Update ticket price when ticket type changes
+        ticketTypeSelect.addEventListener('change', function() {
+            const selectedOption = this.options[this.selectedIndex];
+            const price = parseFloat(selectedOption.dataset.price);
+            
+            ticketPriceSpan.textContent = price.toFixed(2);
+            
+            // Update total price
+            const numTickets = parseInt(numTicketsInput.value);
+            totalPriceSpan.textContent = (price * numTickets).toFixed(2);
+        });
+        
+        // Format card number with spaces
+        const cardNumberInput = document.getElementById('card_number');
+        cardNumberInput.addEventListener('input', function(e) {
+            let value = e.target.value.replace(/\s+/g, '').replace(/[^0-9]/gi, '');
+            let formattedValue = '';
+            
+            for (let i = 0; i < value.length; i++) {
+                if (i > 0 && i % 4 === 0) {
+                    formattedValue += ' ';
+                }
+                formattedValue += value[i];
+            }
+            
+            e.target.value = formattedValue;
+        });
+        
+        // Format expiry date
+        const expiryDateInput = document.getElementById('expiry_date');
+        expiryDateInput.addEventListener('input', function(e) {
+            let value = e.target.value.replace(/\D/g, '');
+            
+            if (value.length > 2) {
+                value = value.substring(0, 2) + '/' + value.substring(2, 4);
+            }
+            
+            e.target.value = value;
+        });
+        
+        // We don't need to fetch booked seats again as they are already passed from the server
+        // and marked at the beginning of this script
+        
+        // Initialize all seats with title attributes
+        allSeats.forEach(seat => {
+            if (!seat.title) {
+                seat.title = 'Available seat';
+            }
+        });
+        
+        // Log the current state of booked seats for debugging
+        console.log('Using server-provided booked seats:', bookedSeatsInput.value);
+    });
+
+</script>
+{% endblock %}

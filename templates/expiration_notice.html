@@ -1,0 +1,58 @@
+<!-- Booking Expiration Notice -->
+<div class="expiration-notice">
+    <div class="alert alert-warning">
+        <strong>Important:</strong> Your booking will expire in <span id="countdown">{{ booking.expires_at_display }}</span> if payment is not completed.
+        <br>
+        After expiration, your selected seats will be released and made available to other users.
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Get the expiration time from the server
+        const expirationTime = new Date("{{ booking.expires_at_display }}");
+        
+        // Update the countdown every second
+        const countdownElement = document.getElementById('countdown');
+        
+        function updateCountdown() {
+            const now = new Date();
+            const timeLeft = expirationTime - now;
+            
+            if (timeLeft <= 0) {
+                // Booking has expired
+                countdownElement.innerHTML = "<strong>EXPIRED</strong>";
+                document.querySelector('.expiration-notice .alert').classList.remove('alert-warning');
+                document.querySelector('.expiration-notice .alert').classList.add('alert-danger');
+                clearInterval(countdownInterval);
+                
+                // Optionally redirect to dashboard after a short delay
+                setTimeout(function() {
+                    alert("Your booking has expired. The selected seats have been released.");
+                    window.location.href = "{{ url_for('dashboard') }}";
+                }, 3000);
+                
+                return;
+            }
+            
+            // Calculate minutes and seconds
+            const minutes = Math.floor(timeLeft / (1000 * 60));
+            const seconds = Math.floor((timeLeft % (1000 * 60)) / 1000);
+            
+            // Display the countdown
+            countdownElement.textContent = `${minutes}m ${seconds}s`;
+            
+            // Change color when less than 5 minutes remain
+            if (minutes < 5) {
+                countdownElement.style.color = '#dc3545';
+                countdownElement.style.fontWeight = 'bold';
+            }
+        }
+        
+        // Initial call
+        updateCountdown();
+        
+        // Update every second
+        const countdownInterval = setInterval(updateCountdown, 1000);
+    });
+</script>

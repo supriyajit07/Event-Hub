@@ -1,0 +1,127 @@
+{% extends 'base.html' %}
+
+{% block title %}Featured Events - EventHub{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/events.css') }}">
+{% endblock %}
+
+{% block content %}
+<section class="hero">
+    <div class="hero-content">
+        <h1>Featured Events</h1>
+        <p>Discover our handpicked selection of must-attend events</p>
+        <div class="event-search-container">
+            <form class="event-search-form">
+                <input type="text" id="event-search-input" placeholder="Search for events...">
+                <button type="submit" class="btn btn-primary"><i class="fas fa-search"></i> Search</button>
+            </form>
+        </div>
+    </div>
+</section>
+
+<section class="events-section">
+    <div class="section-header">
+        <h2>Browse Events by Category</h2>
+    </div>
+    
+    <div class="event-categories">
+        <div class="category-tag active" data-category="all">All Events</div>
+        <div class="category-tag" data-category="music">Music</div>
+        <div class="category-tag" data-category="tech">Technology</div>
+        <div class="category-tag" data-category="business">Business</div>
+        <div class="category-tag" data-category="food">Food & Drink</div>
+        <div class="category-tag" data-category="wellness">Wellness</div>
+        <div class="category-tag" data-category="arts">Art</div>
+        <div class="category-tag" data-category="automotive">Automobile</div>
+        <div class="category-tag" data-category="Photography">Photography</div>
+        <div class="category-tag" data-category="gaming">Gaming</div>
+        <div class="category-tag" data-category="film">Film</div>
+        <div class="category-tag" data-category="environment">Environment</div>
+        <div class="category-tag" data-category="fashion">Fashion</div>
+    </div>
+    
+    {% if events %}
+        <div class="events-container">
+            {% for event in events %}
+                <div class="event-card" data-category="{{ event.category|default('all') }}">
+                    <div class="event-image">
+                        {% if event.poster_url %}
+                            <img src="{{ event.poster_url }}" alt="{{ event.title }}" {% if event.poster_dimensions %}width="{{ event.poster_dimensions.width }}" height="{{ event.poster_dimensions.height }}"{% endif %}>
+                        {% else %}
+                            <img src="{{ url_for('static', filename='img/event-placeholder.svg') }}" alt="{{ event.title }}" width="800" height="450">
+                        {% endif %}
+                    </div>
+                    <div class="event-details">
+                        <h3 class="event-title">{{ event.title }}</h3>
+                        <div class="event-info">
+                            <div class="event-info-item">
+                                <i class="far fa-calendar-alt"></i>
+                                <span>{{ event.date }}</span>
+                            </div>
+                            <div class="event-info-item">
+                                <i class="far fa-clock"></i>
+                                <span>{{ event.time }}</span>
+                            </div>
+                            <div class="event-info-item">
+                                <i class="fas fa-map-marker-alt"></i>
+                                <span>{{ event.venue }}</span>
+                            </div>
+                        </div>
+                        <div class="event-price">
+                            {% set min_price = event.ticket_categories.values()|min %}
+                            Starting from ₹{{ "%.2f"|format(min_price) }}
+                        </div>
+                        <div class="event-seats">
+                            <span class="event-seats-available">{{ event.available_seats }} seats available</span>
+                            <span class="event-status {{ event.status }}">{{ event.status|capitalize }}</span>
+                        </div>
+                        <div class="event-countdown" data-date="{{ event.date }} {{ event.time }}"></div>
+                        <a href="{{ url_for('event_details', event_id=event.id) }}" class="btn btn-primary btn-block">View Details</a>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="no-events">
+            <p>No featured events at the moment. Check back later!</p>
+            <a href="{{ url_for('index') }}" class="btn btn-primary">Back to Home</a>
+        </div>
+    {% endif %}
+</section>
+
+<section class="featured-events">
+    <div class="section-header">
+        <h2>Upcoming Highlights</h2>
+        <p>Mark your calendar for these special events</p>
+    </div>
+    
+    <div class="featured-events-slider">
+        {% for event in featured_events|default([]) %}
+            <div class="featured-event-card">
+                <div class="event-image">
+                    {% if event.poster_url %}
+                        <img src="{{ event.poster_url }}" alt="{{ event.title }}" {% if event.poster_dimensions %}width="{{ event.poster_dimensions.width }}" height="{{ event.poster_dimensions.height }}"{% endif %}>
+                    {% else %}
+                        <img src="{{ url_for('static', filename='img/event-placeholder.svg') }}" alt="{{ event.title }}" width="800" height="450">
+                    {% endif %}
+                </div>
+                <div class="event-details">
+                    <h3 class="event-title">{{ event.title }}</h3>
+                    <div class="event-info">
+                        <div class="event-info-item">
+                            <i class="far fa-calendar-alt"></i>
+                            <span>{{ event.date }}</span>
+                        </div>
+                    </div>
+                    <a href="{{ url_for('event_details', event_id=event.id) }}" class="btn btn-primary btn-block">View Details</a>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/events.js') }}"></script>
+{% endblock %}

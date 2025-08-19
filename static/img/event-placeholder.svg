@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450" viewBox="0 0 800 450">
+  <rect width="800" height="450" fill="#f0f0f0"/>
+  <text x="400" y="225" font-family="Arial" font-size="32" text-anchor="middle" fill="#888888">Event Image Placeholder</text>
+  <path d="M350,175 L450,175 L450,275 L350,275 Z" fill="none" stroke="#888888" stroke-width="4"/>
+  <path d="M375,200 L425,200 L425,250 L375,250 Z" fill="none" stroke="#888888" stroke-width="2"/>
+  <circle cx="400" cy="225" r="15" fill="none" stroke="#888888" stroke-width="2"/>
+</svg>

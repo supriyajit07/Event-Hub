@@ -1,0 +1,219 @@
+{% extends 'base.html' %}
+
+{% block title %}Admin - Edit Event{% endblock %}
+
+{% block extra_css %}
+<style>
+    .edit-event-form {
+        max-width: 800px;
+        margin: 2rem auto;
+        padding: 2rem;
+        background-color: var(--background-color);
+        border-radius: 8px;
+        box-shadow: 0 2px 10px var(--shadow-color);
+    }
+    
+    .form-group {
+        margin-bottom: 1.5rem;
+    }
+    
+    .form-group label {
+        display: block;
+        margin-bottom: 0.5rem;
+        font-weight: 500;
+    }
+    
+    .form-control {
+        width: 100%;
+        padding: 0.75rem;
+        border: 1px solid var(--border-color);
+        border-radius: 4px;
+        font-size: 1rem;
+    }
+    
+    textarea.form-control {
+        min-height: 150px;
+    }
+    
+    .ticket-categories {
+        margin-bottom: 1rem;
+    }
+    
+    .category-row {
+        display: flex;
+        gap: 1rem;
+        margin-bottom: 0.5rem;
+        align-items: center;
+    }
+    
+    .category-row input {
+        flex: 1;
+    }
+    
+    .add-category-btn {
+        margin-bottom: 1rem;
+    }
+    
+    .remove-category-btn {
+        background-color: var(--error-color);
+        color: white;
+        border: none;
+        border-radius: 4px;
+        padding: 0.5rem;
+        cursor: pointer;
+    }
+    
+    .current-poster {
+        max-width: 300px;
+        max-height: 200px;
+        margin-top: 1rem;
+        border-radius: 4px;
+    }
+    
+    .preview-image {
+        max-width: 300px;
+        max-height: 200px;
+        margin-top: 1rem;
+        border-radius: 4px;
+        display: none;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="edit-event-form">
+    <h1>Edit Event</h1>
+    
+    <form action="{{ url_for('edit_event', event_id=event.id) }}" method="POST" enctype="multipart/form-data">
+        <div class="form-group">
+            <label for="title">Event Title</label>
+            <input type="text" id="title" name="title" class="form-control" value="{{ event.title }}" required>
+        </div>
+        
+        <div class="form-group">
+            <label for="description">Description</label>
+            <textarea id="description" name="description" class="form-control" required>{{ event.description }}</textarea>
+        </div>
+        
+        <div class="form-row">
+            <div class="form-group">
+                <label for="date">Date</label>
+                <input type="date" id="date" name="date" class="form-control" value="{{ event.date }}" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="time">Time</label>
+                <input type="time" id="time" name="time" class="form-control" value="{{ event.time }}" required>
+            </div>
+        </div>
+        
+        <div class="form-group">
+            <label for="venue">Venue</label>
+            <input type="text" id="venue" name="venue" class="form-control" value="{{ event.venue }}" required>
+        </div>
+        
+        <div class="form-group">
+            <label for="total_seats">Total Seats</label>
+            <input type="number" id="total_seats" name="total_seats" class="form-control" min="1" value="{{ event.total_seats }}" required>
+        </div>
+        
+        <div class="form-group">
+            <label>Ticket Categories</label>
+            <div class="ticket-categories" id="ticket-categories">
+                {% for category_name, category_price in event.ticket_categories.items() %}
+                    <div class="category-row">
+                        <input type="text" name="category_name" value="{{ category_name }}" class="form-control" required>
+                        <input type="number" name="category_price" value="{{ category_price }}" class="form-control" min="0" step="0.01" required>
+                        <button type="button" class="remove-category-btn"><i class="fas fa-times"></i></button>
+                    </div>
+                {% endfor %}
+            </div>
+            <button type="button" class="btn btn-secondary add-category-btn" id="add-category-btn">
+                <i class="fas fa-plus"></i> Add Category
+            </button>
+        </div>
+        
+        <div class="form-group">
+            <label for="poster">Event Poster</label>
+            <input type="file" id="poster" name="poster" class="form-control" accept="image/*">
+            
+            {% if event.poster_url %}
+                <div class="current-poster-container">
+                    <p>Current Poster:</p>
+                    <img src="{{ event.poster_url }}" class="current-poster" alt="Current Poster">
+                </div>
+            {% endif %}
+            
+            <img id="poster-preview" class="preview-image" alt="Poster Preview">
+        </div>
+        
+        <div class="form-group">
+            <label for="status">Status</label>
+            <select id="status" name="status" class="form-control" required>
+                <option value="upcoming" {% if event.status == 'upcoming' %}selected{% endif %}>Upcoming</option>
+                <option value="ongoing" {% if event.status == 'ongoing' %}selected{% endif %}>Ongoing</option>
+                <option value="completed" {% if event.status == 'completed' %}selected{% endif %}>Completed</option>
+                <option value="cancelled" {% if event.status == 'cancelled' %}selected{% endif %}>Cancelled</option>
+            </select>
+        </div>
+        
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Update Event</button>
+            <a href="{{ url_for('admin_dashboard') }}" class="btn btn-secondary">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Add ticket category
+        const addCategoryBtn = document.getElementById('add-category-btn');
+        const categoriesContainer = document.getElementById('ticket-categories');
+        
+        addCategoryBtn.addEventListener('click', function() {
+            const categoryRow = document.createElement('div');
+            categoryRow.className = 'category-row';
+            categoryRow.innerHTML = `
+                <input type="text" name="category_name" placeholder="Category Name" class="form-control" required>
+                <input type="number" name="category_price" placeholder="Price" class="form-control" min="0" step="0.01" required>
+                <button type="button" class="remove-category-btn"><i class="fas fa-times"></i></button>
+            `;
+            
+            categoriesContainer.appendChild(categoryRow);
+            
+            // Add event listener to the new remove button
+            const removeBtn = categoryRow.querySelector('.remove-category-btn');
+            removeBtn.addEventListener('click', function() {
+                categoryRow.remove();
+            });
+        });
+        
+        // Add event listener to existing remove buttons
+        const removeButtons = document.querySelectorAll('.remove-category-btn');
+        removeButtons.forEach(button => {
+            button.addEventListener('click', function() {
+                this.closest('.category-row').remove();
+            });
+        });
+        
+        // Image preview
+        const posterInput = document.getElementById('poster');
+        const posterPreview = document.getElementById('poster-preview');
+        
+        posterInput.addEventListener('change', function() {
+            if (this.files && this.files[0]) {
+                const reader = new FileReader();
+                
+                reader.onload = function(e) {
+                    posterPreview.src = e.target.result;
+                    posterPreview.style.display = 'block';
+                };
+                
+                reader.readAsDataURL(this.files[0]);
+            }
+        });
+    });
+</script>
+{% endblock %}

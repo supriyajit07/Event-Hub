@@ -1,0 +1,207 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ event.title }} - EventHub{% endblock %}
+
+{% block content %}
+<div class="event-detail-container">
+    <div class="event-detail-image" style="display:flex;justify-content:center;align-items:center;min-height:400px;">
+        {% if event.poster_url %}
+            <div style="max-width:600px;width:100%;aspect-ratio:4/3;background:#f8f8f8;border-radius:24px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,0.12);display:flex;align-items:center;justify-content:center;">
+                <img src="{{ event.poster_url }}" alt="{{ event.title }} Poster" style="width:100%;height:100%;object-fit:contain;border-radius:24px;box-shadow:none;" />
+            </div>
+        {% else %}
+            <img src="{{ url_for('static', filename='img/event-placeholder.jpg') }}" alt="{{ event.title }}" style="width:500px; height:600px; object-fit:cover;" loading="lazy">
+        {% endif %}
+    </div>
+    
+    <div class="event-detail-info">
+        <h1 class="event-detail-title">{{ event.title }}</h1>
+        <p class="event-detail-description">{{ event.description }}</p>
+        
+        <div class="event-detail-meta">
+            <div class="event-detail-meta-item">
+                <i class="far fa-calendar-alt"></i>
+                <span>{{ event.date }}</span>
+            </div>
+            <div class="event-detail-meta-item">
+                <i class="far fa-clock"></i>
+                <span>{{ event.time }}</span>
+            </div>
+            <div class="event-detail-meta-item">
+                <i class="fas fa-map-marker-alt"></i>
+                <span>{{ event.venue }}</span>
+            </div>
+            <div class="event-detail-meta-item">
+                <i class="fas fa-ticket-alt"></i>
+                <span>{{ event.available_seats }} seats available</span>
+            </div>
+        </div>
+        
+        <div class="ticket-categories">
+            <h3>Ticket Categories</h3>
+            {% for category, price in event.ticket_categories.items() %}
+                <div class="ticket-category">
+                    <span class="ticket-category-name">{{ category }}</span>
+                    <span class="ticket-category-price">₹{{ "%.2f"|format(price) }}</span>
+                </div>
+            {% endfor %}
+        </div>
+        
+        <div class="event-status-container">
+            <span class="event-status {{ event.status }}">{{ event.status|capitalize }}</span>
+        </div>
+        
+        {% if event.status == 'upcoming' and event.available_seats > 0 %}
+            {% if session.get('user_id') %}
+                <a href="{{ url_for('book_event', event_id=event.id) }}" class="btn btn-primary btn-block">Book Now</a>
+            {% else %}
+                <a href="{{ url_for('login') }}" class="btn btn-primary btn-block">Login to Book</a>
+            {% endif %}
+        {% elif event.available_seats <= 0 %}
+            <button class="btn btn-secondary btn-block" disabled>Sold Out</button>
+        {% elif event.status == 'completed' %}
+            <button class="btn btn-secondary btn-block" disabled>Event Completed</button>
+        {% endif %}
+    </div>
+</div>
+
+<div class="event-additional-info">
+    <div class="section-header">
+        <h2>Event Details</h2>
+    </div>
+    
+    <div class="event-tabs">
+        <div class="event-tab active" data-tab="description">Description</div>
+        <div class="event-tab" data-tab="venue">Venue</div>
+        <div class="event-tab" data-tab="organizer">Organizer</div>
+    </div>
+    
+    <div class="event-tab-content">
+        <div id="description" class="tab-pane active">
+            <p>{{ event.description }}</p>
+            <p>Join us for this amazing event and experience an unforgettable time with friends and family. Don't miss out on this opportunity!</p>
+        </div>
+        
+        <div id="venue" class="tab-pane">
+            <h3>{{ event.venue }}</h3>
+            <p>Address details and information about the venue will be provided upon booking confirmation.</p>
+            <div class="venue-map">
+                <!-- Placeholder for venue map -->
+                <div class="map-placeholder">Map will be displayed here</div>
+            </div>
+        </div>
+        
+        <div id="organizer" class="tab-pane">
+            <h3>Event Organizer</h3>
+            <p>This event is organized by EventHub. For any inquiries, please contact us at:</p>
+            <p>Email: info@eventhub.com</p>
+            <p>Phone: +1 (123) 456-7890</p>
+        </div>
+    </div>
+</div>
+
+<style>
+    .event-detail-image {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        background: #f7f7f7;
+        border-radius: 12px;
+        overflow: hidden;
+        margin-bottom: 2rem;
+        min-height: 420px;
+        max-height: 640px;
+        aspect-ratio: 16/9;
+        box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+    }
+    .event-detail-image img {
+        width: 100%;
+        max-width: 100%;
+        height: auto;
+        min-height: 420px;
+        max-height: 640px;
+        aspect-ratio: 16/9;
+        object-fit: cover;
+        border-radius: 12px;
+        background: #eaeaea;
+        box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+        image-rendering: auto;
+        display: block;
+    }
+    .event-additional-info {
+        margin-top: 3rem;
+    }
+    
+    .event-tabs {
+        display: flex;
+        border-bottom: 1px solid var(--border-color);
+        margin-bottom: 1.5rem;
+    }
+    
+    .event-tab {
+        padding: 1rem 1.5rem;
+        cursor: pointer;
+        border-bottom: 2px solid transparent;
+        transition: all 0.3s ease;
+    }
+    
+    .event-tab.active {
+        border-bottom-color: var(--primary-color);
+        color: var(--primary-color);
+        font-weight: 500;
+    }
+    
+    .event-tab:hover {
+        color: var(--primary-color);
+    }
+    
+    .tab-pane {
+        display: none;
+        animation: fadeIn 0.5s;
+    }
+    
+    .tab-pane.active {
+        display: block;
+    }
+    
+    .map-placeholder {
+        background-color: var(--primary-light);
+        height: 300px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        border-radius: 8px;
+        color: var(--primary-color);
+        font-weight: 500;
+        margin-top: 1rem;
+    }
+    
+    .event-status-container {
+        margin-bottom: 1.5rem;
+    }
+</style>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const tabs = document.querySelectorAll('.event-tab');
+        const tabContents = document.querySelectorAll('.tab-pane');
+        
+        tabs.forEach(tab => {
+            tab.addEventListener('click', function() {
+                // Remove active class from all tabs
+                tabs.forEach(t => t.classList.remove('active'));
+                
+                // Add active class to clicked tab
+                this.classList.add('active');
+                
+                // Hide all tab contents
+                tabContents.forEach(content => content.classList.remove('active'));
+                
+                // Show corresponding tab content
+                const tabId = this.dataset.tab;
+                document.getElementById(tabId).classList.add('active');
+            });
+        });
+    });
+</script>
+{% endblock %}

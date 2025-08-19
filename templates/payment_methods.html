@@ -1,0 +1,129 @@
+{% extends 'base.html' %}
+
+{% block title %}Manage Payment Methods - EventHub{% endblock %}
+
+{% block content %}
+<div class="payment-methods-container">
+    <h2>Manage Payment Methods</h2>
+    
+    <div class="payment-methods-list">
+        {% if payment_methods and payment_methods|length > 0 %}
+            {% for method in payment_methods %}
+            <div class="payment-method-card">
+                <div class="card-header">
+                    <span class="card-type">{{ method.card_type }}</span>
+                    <span class="card-number">{{ method.masked_number }}</span>
+                </div>
+                <div class="card-body">
+                    <div class="card-info">
+                        <span class="card-name">{{ method.card_name }}</span>
+                        <span class="card-expiry">Expires: {{ method.expiry_date }}</span>
+                    </div>
+                    <div class="card-actions">
+                        <form method="POST" action="{{ url_for('delete_payment_method', method_id=method.id) }}" onsubmit="return confirm('Are you sure you want to delete this payment method?');">
+                            <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div class="no-methods">
+                <p>You don't have any saved payment methods.</p>
+                <p>When you make a booking, you can choose to save your payment information for future use.</p>
+            </div>
+        {% endif %}
+    </div>
+    
+    <div class="actions">
+        <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">Back to Dashboard</a>
+    </div>
+</div>
+
+<style>
+    .payment-methods-container {
+        max-width: 800px;
+        margin: 2rem auto;
+        padding: 2rem;
+        background-color: var(--background-color);
+        border-radius: 8px;
+        box-shadow: 0 4px 10px var(--shadow-color);
+    }
+    
+    .payment-methods-container h2 {
+        text-align: center;
+        margin-bottom: 2rem;
+        color: var(--primary-color);
+    }
+    
+    .payment-methods-list {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+        gap: 1.5rem;
+        margin-bottom: 2rem;
+    }
+    
+    .payment-method-card {
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        overflow: hidden;
+        transition: all 0.2s ease;
+        box-shadow: 0 2px 5px var(--shadow-color);
+    }
+    
+    .payment-method-card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 4px 8px var(--shadow-color);
+    }
+    
+    .card-header {
+        background-color: var(--primary-color);
+        color: white;
+        padding: 1rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    
+    .card-type {
+        font-weight: bold;
+    }
+    
+    .card-body {
+        padding: 1rem;
+    }
+    
+    .card-info {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 1rem;
+    }
+    
+    .card-name {
+        font-weight: bold;
+    }
+    
+    .card-expiry {
+        color: var(--text-light);
+    }
+    
+    .card-actions {
+        display: flex;
+        justify-content: flex-end;
+    }
+    
+    .no-methods {
+        grid-column: 1 / -1;
+        text-align: center;
+        padding: 2rem;
+        background-color: var(--primary-light);
+        border-radius: 8px;
+        color: var(--text-color);
+    }
+    
+    .actions {
+        display: flex;
+        justify-content: center;
+    }
+</style>
+{% endblock %}

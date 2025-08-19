@@ -1,0 +1,219 @@
+{% extends 'base.html' %}
+
+{% block title %}Admin - Manage Bookings{% endblock %}
+
+{% block extra_css %}
+<style>
+    .admin-bookings {
+        padding: 2rem;
+        max-width: 1200px;
+        margin: 0 auto;
+    }
+    
+    .booking-filters {
+        display: flex;
+        gap: 1rem;
+        margin-bottom: 1.5rem;
+        flex-wrap: wrap;
+    }
+    
+    .booking-filters select {
+        padding: 0.5rem;
+        border-radius: 4px;
+        border: 1px solid var(--border-color);
+    }
+    
+    .booking-details {
+        background-color: var(--background-color);
+        border-radius: 8px;
+        padding: 1.5rem;
+        margin-bottom: 1rem;
+        box-shadow: 0 2px 5px var(--shadow-color);
+    }
+    
+    .booking-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 1rem;
+        flex-wrap: wrap;
+        gap: 1rem;
+    }
+    
+    .booking-id {
+        font-size: 0.9rem;
+        color: var(--text-light);
+    }
+    
+    .booking-event {
+        font-weight: 700;
+        font-size: 1.2rem;
+        margin-bottom: 0.5rem;
+    }
+    
+    .booking-info {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 1rem;
+    }
+    
+    .booking-info-item {
+        margin-bottom: 0.5rem;
+    }
+    
+    .booking-info-item span {
+        font-weight: 700;
+        margin-right: 0.5rem;
+    }
+    
+    .booking-actions {
+        display: flex;
+        gap: 0.5rem;
+        margin-top: 1rem;
+    }
+    
+    .status-badge {
+        display: inline-block;
+        padding: 0.25rem 0.5rem;
+        border-radius: 4px;
+        font-size: 0.8rem;
+        font-weight: 500;
+    }
+    
+    .status-badge.confirmed {
+        background-color: var(--success-color);
+        color: white;
+    }
+    
+    .status-badge.cancelled {
+        background-color: var(--error-color);
+        color: white;
+    }
+    
+    .status-badge.pending {
+        background-color: var(--warning-color);
+        color: white;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="admin-bookings">
+    <h1>Manage Bookings</h1>
+    
+    <div class="booking-filters">
+        <select id="event-filter">
+            <option value="">All Events</option>
+            {% for booking in bookings %}
+                {% if booking.event %}
+                    <option value="{{ booking.event_id }}">{{ booking.event.title }}</option>
+                {% endif %}
+            {% endfor %}
+        </select>
+        
+        <select id="status-filter">
+            <option value="">All Statuses</option>
+            <option value="confirmed">Confirmed</option>
+            <option value="cancelled">Cancelled</option>
+        </select>
+    </div>
+    
+    {% if bookings %}
+        <div class="bookings-container">
+            {% for booking in bookings %}
+                <div class="booking-details" data-event-id="{{ booking.event_id }}" data-status="{{ booking.status }}">
+                    <div class="booking-header">
+                        <div>
+                            <div class="booking-event">{{ booking.event.title }}</div>
+                            <div class="booking-id">Booking ID: {{ booking.booking_id }}</div>
+                        </div>
+                        <div>
+                            <span class="status-badge {{ booking.status }}">{{ booking.status|capitalize }}</span>
+                        </div>
+                    </div>
+                    
+                    <div class="booking-info">
+                        <div class="booking-info-item">
+                            <span>Customer:</span> {{ booking.user.name }}
+                        </div>
+                        <div class="booking-info-item">
+                            <span>Email:</span> {{ booking.user.email }}
+                        </div>
+                        <div class="booking-info-item">
+                            <span>Ticket Type:</span> {{ booking.ticket_type }}
+                        </div>
+                        <div class="booking-info-item">
+                            <span>Quantity:</span> {{ booking.num_tickets }}
+                        </div>
+                        <div class="booking-info-item">
+                            <span>Total Price:</span> ₹{{ "%.2f"|format(booking.total_price) }}
+                        </div>
+                        {% if booking.status == 'cancelled' %}
+                        <div class="booking-info-item">
+                            <span>Refund Amount:</span> ₹{{ "%.2f"|format(booking.refund_amount) if booking.refund_amount else "%.2f"|format(booking.total_price) }}
+                            <small>(deducted from revenue)</small>
+                        </div>
+                        {% endif %}
+                        <div class="booking-info-item">
+                            <span>Booking Date:</span> {{ booking.booking_date_display if booking.booking_date_display else booking.booking_date.strftime('%Y-%m-%d %H:%M') if booking.booking_date else 'N/A' }}
+                        </div>
+                        {% if booking.status == 'cancelled' and booking.cancelled_at_display %}
+                        <div class="booking-info-item">
+                            <span>Cancelled On:</span> {{ booking.cancelled_at_display }}
+                        </div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="booking-actions">
+                        <!-- Cancel booking option removed from admin section -->
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="no-bookings">
+            <p>No bookings found.</p>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Filters
+        const eventFilter = document.getElementById('event-filter');
+        const statusFilter = document.getElementById('status-filter');
+        const bookings = document.querySelectorAll('.booking-details');
+        
+        function applyFilters() {
+            const eventValue = eventFilter.value;
+            const statusValue = statusFilter.value;
+            
+            bookings.forEach(booking => {
+                const eventMatch = !eventValue || booking.dataset.eventId === eventValue;
+                const statusMatch = !statusValue || booking.dataset.status === statusValue;
+                
+                if (eventMatch && statusMatch) {
+                    booking.style.display = 'block';
+                } else {
+                    booking.style.display = 'none';
+                }
+            });
+        }
+        
+        eventFilter.addEventListener('change', applyFilters);
+        statusFilter.addEventListener('change', applyFilters);
+        
+        // Confirm booking cancellation
+        const cancelForms = document.querySelectorAll('.cancel-form');
+        cancelForms.forEach(form => {
+            form.addEventListener('submit', function(e) {
+                if (!confirm('Are you sure you want to cancel this booking? This will reduce the total revenue and cannot be undone.')) {
+                    e.preventDefault();
+                }
+            });
+        });
+    });
+</script>
+{% endblock %}
